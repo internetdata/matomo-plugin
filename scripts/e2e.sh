@@ -78,6 +78,9 @@ for i in "${!images[@]}" ; do
         continue
     fi
     failed=1
-    { echo "${images[$i]}:"; cat "$work/$host.log"; docker logs "$network-$host" 2>&1 | grep -v ' 200 \| 302 ' | tail -10; } >&2
+    { echo "${images[$i]}:"; cat "$work/$host.log"; docker logs "$network-$host" 2>&1 | grep -v ' 200 \| 302 ' | tail -10
+        docker exec "$network-db" mariadb -uroot -proot "matomo_$host" \
+            -e "select setting_name, setting_value from plugin_setting where plugin_name = 'InternetData'"
+        docker exec "$network-$host" sh -c 'ls -lt /databases tmp/cache/tracker 2>&1; date'; } >&2
 done
 exit "$failed"

@@ -41,18 +41,20 @@ async function visit(ip, headers = {}, idsite = site) {
     });
     assert.ok(res.ok, `matomo.php answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
+const calls = async () => (await fetch(`http://stand-in:9001/${new URL(base).hostname}/calls`)).json();
 // A change of settings reaches the tracker by Matomo's cache, a moment later. Each source knows one of these addresses
 // as a server's, and the other source doesn't.
 for (let i = 0; ; i++) {
     await visit(mode === 'api' ? '185.65.134.0' : '185.65.134.2', {}, '1');
-    const last = { idSite: '1', period: 'day', date: 'today', filter_limit: 1 };
-    if ((await ask('Live.getLastVisitsDetails', last))[0].connectionType === 'hosting') {
+    const newest = { idSite: '1', period: 'day', date: 'today', filter_limit: 1 };
+    const [last] = await ask('Live.getLastVisitsDetails', newest);
+    if (last.connectionType === 'hosting') {
         break;
     }
-    assert.ok(i < 30, 'the tracker never took the new settings');
+    assert.ok(i < 30, `the tracker never took the new settings: ${last.visitIp} is ${last.connectionType} in `
+        + `${last.countryCode}, and the API was asked for ${(await calls()).slice(-5).map((call) => call.ip)}`);
     await new Promise((resolve) => setTimeout(resolve, 1000));
 }
-const calls = async () => (await fetch(`http://stand-in:9001/${new URL(base).hostname}/calls`)).json();
 const before = (await calls()).length;
 
 await visit('185.65.134.1', { via: '1.1 proxy.corp.example' });
