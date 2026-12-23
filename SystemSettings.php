@@ -54,7 +54,8 @@ class SystemSettings extends \Piwik\Settings\Plugin\SystemSettings
                 }
             };
         });
-        $folder = PIWIK_USER_PATH . '/misc/internetdata';
+        // Outside Matomo's own folder, which a web server can hand files out of.
+        $folder = '/var/lib/internetdata';
         $this->databases = $this->makeSetting('databases', $folder, $text, function (FieldConfig $field) {
             $field->title = Piwik::translate('InternetData_Folder');
             $field->uiControl = FieldConfig::UI_CONTROL_TEXT;

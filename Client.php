@@ -74,7 +74,7 @@ class Client
                 ['Authorization: Bearer ' . $this->apiKey, 'Accept: application/json']
             );
         } catch (\Exception $e) {
-            throw new Failure('unreachable', $e->getMessage());
+            throw new Failure($e->getMessage());
         } finally {
             if ($via !== null) {
                 $_SERVER['HTTP_VIA'] = $via;
@@ -86,13 +86,13 @@ class Client
             return $answer;
         }
         $headers = array_change_key_case((array) ($reply['headers'] ?? []), CASE_LOWER);
-        if ($status === 429 && !isset($headers['retry-after'])) {
-            throw new Failure('quota', "your organization's quota is used up");
+        $retryAfter = (int) ($headers['retry-after'] ?? 0);
+        if ($status === 429 && $retryAfter === 0) {
+            throw new Failure("your organization's quota is used up");
         }
         if ($status === 401) {
-            throw new Failure('key', "the API doesn't know this key");
+            throw new Failure("the API doesn't know this key");
         }
-        $said = (string) ($answer['error'] ?? '') ?: 'the API answered ' . $status;
-        throw new Failure($status >= 500 || $status === 200 ? 'unreachable' : 'refused', $said);
+        throw new Failure((string) ($answer['error'] ?? '') ?: 'the API answered ' . $status, $retryAfter);
     }
 }

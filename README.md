@@ -27,7 +27,7 @@ The connection type works from step 3, whichever location provider you choose. I
 
 ### From your own server
 
-To keep every address on your server, choose **InternetData's databases** in the settings and name a folder with the MMDB files in it. The plugin reads each InternetData database it finds there, whatever the file is called:
+To keep every address on your server, choose **InternetData's databases** in the settings. The plugin reads each InternetData database it finds in `/var/lib/internetdata`, whatever the file is called, or in the folder you name there. Pick one outside Matomo's own, so that your web server can't hand the files out.
 
 | Database | Answers |
 | --- | --- |
@@ -40,10 +40,11 @@ To keep every address on your server, choose **InternetData's databases** in the
 A free key downloads the open ones, IP Country, IP ASN, Tor IP and Relay IP among them, and the others take a [database license](https://internetdata.io/databases?utm_source=readme&utm_medium=referral&utm_campaign=matomo-plugin). Turn on **Download databases** under the key's **Permissions** in the console, then run this daily, for each one you hold:
 
 ```bash
+mkdir -p /var/lib/internetdata && cd /var/lib/internetdata
 for id in ip_country_v1 ip_asn_v1 tor_ip_v1 relay_ip_v1; do
-  curl -fsSL -o "misc/internetdata/$id.mmdb.tmp" \
+  curl -fsSL -o "$id.tmp" \
     "https://internetdata.io/api/v2/database/download?id=$id&format=mmdb&apikey=$INTERNETDATA_API_KEY" &&
-    mv "misc/internetdata/$id.mmdb.tmp" "misc/internetdata/$id.mmdb"
+    mv "$id.tmp" "$id.mmdb"
 done
 ```
 
@@ -62,15 +63,15 @@ Each visit gets the first that holds of Tor, VPN, proxy, relay and server, so a 
 
 ## Privacy
 
-With the API, each new visitor's IP address goes to `https://api.internetdata.io`, with your key and Matomo's version, and nothing else. The answer is kept for a day in Matomo's cache, under a hash of the address. With the databases, nothing leaves your server.
+With the API, each new visitor's IP address goes to `https://api.internetdata.io`, with your key and Matomo's version, and nothing else. The answer is kept for a day in Matomo's database, under a hash of the address. With the databases, nothing leaves your server.
 
 The plugin follows Matomo's privacy settings. If you have Matomo use the anonymized IP address when it enriches visits, a location is found from that, and the connection type stays Unknown: VPNs and Tor nodes are single addresses.
 
 ## Failures
 
-Visits are always tracked. If the API doesn't answer in three seconds, or your quota is used up, a visit has no connection type, and Matomo falls back to the visitor's browser language for the country, as it does for any location provider. After three failures in a row, lookups rest for half a minute.
+Visits are always tracked. If the API doesn't answer in three seconds, or your quota is used up, a visit has no connection type, and Matomo falls back to the visitor's browser language for the country, as it does for any location provider. After three failures in a row, lookups rest for half a minute, and when the API asks for a wait they rest that long.
 
-To locate visits from before you chose InternetData, run Matomo's own `./console usercountry:attribute 2026-12-01,2026-12-31`. It fills in locations, and not the connection type.
+To locate visits from before you chose InternetData, run Matomo's own `./console usercountry:attribute 2026-12-01,2026-12-31`. It fills in locations, and not the connection type. It stops at the first lookup that fails, so that no visit loses the country it has, and you can run it again later.
 
 ## Development
 

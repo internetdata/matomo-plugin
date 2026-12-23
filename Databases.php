@@ -47,18 +47,19 @@ class Databases
     public function find(string $ip): Record
     {
         $record = new Record();
-        $readers = $this->readers();
         foreach (self::PRESENCE as $name => $signal) {
-            if (isset($readers[$name])) {
-                $record->flags[$signal] = ($record->flags[$signal] ?? false) || $readers[$name]->get($ip) !== null;
+            $found = $this->read($name, $ip);
+            if ($found !== false) {
+                $record->flags[$signal] = ($record->flags[$signal] ?? false) || $found !== null;
             }
         }
-        if (isset($readers['pubproxy_ip'])) {
+        $found = $this->read('pubproxy_ip', $ip);
+        if ($found !== false) {
             // An address a proxy only listens on isn't where its users' requests come from.
-            $record->flags['pubproxy'] = ($readers['pubproxy_ip']->get($ip)['exit'] ?? '') === 'true';
+            $record->flags['pubproxy'] = ($found['exit'] ?? '') === 'true';
         }
         foreach (self::READ as $name => $fields) {
-            $found = isset($readers[$name]) ? $readers[$name]->get($ip) : null;
+            $found = $this->read($name, $ip);
             foreach ($fields as $field => $as) {
                 if (($found[$field] ?? '') !== '') {
                     $record->text[$as] = (string) $found[$field];
@@ -68,13 +69,25 @@ class Databases
         return $record;
     }
 
+    /** @return array|null|false what a database says of an address, null for nothing, and false where it can't say */
+    private function read(string $name, string $ip)
+    {
+        $reader = $this->readers()[$name] ?? null;
+        try {
+            return $reader === null ? false : $reader->get($ip);
+        } catch (\Exception $e) {
+            // Damaged: the rest still answer.
+            return false;
+        }
+    }
+
     /** @return Reader[] */
     private function readers(): array
     {
         if ($this->readers === null) {
             $this->readers = [];
-            $paths = glob($this->folder . '/*.mmdb') ?: [];
-            foreach ($paths as $path) {
+            $ranks = [];
+            foreach (glob($this->folder . '/*.mmdb') ?: [] as $path) {
                 try {
                     $reader = new Reader($path);
                 } catch (\Exception $e) {
@@ -82,10 +95,16 @@ class Databases
                     continue;
                 }
                 // Each names itself: "internetdata tor_ip_v1.mmdb", or "internetdata dcproxy_ip_7d_v1.sample.mmdb".
-                $named = '/^internetdata ([a-z_]+?)(?:_\d+d)?_v\d+(?:\.sample)?\.mmdb$/';
-                $type = (string) $reader->metadata()->databaseType;
-                $name = preg_match($named, $type, $match) ? $match[1] : '';
-                if (isset(self::PRESENCE[$name]) || isset(self::READ[$name]) || $name === 'pubproxy_ip') {
+                $named = '/^internetdata ([a-z_]+?)(?:_(\d+)d)?_v(\d+)(\.sample)?\.mmdb$/';
+                if (!preg_match($named, (string) $reader->metadata()->databaseType, $match)) {
+                    continue;
+                }
+                $name = $match[1];
+                // Of two, the whole one over a sample, then the newer version, then the one that looks back further.
+                $rank = [isset($match[4]) ? 0 : 1, (int) $match[3], (int) $match[2]];
+                $known = isset(self::PRESENCE[$name]) || isset(self::READ[$name]) || $name === 'pubproxy_ip';
+                if ($known && $rank > ($ranks[$name] ?? [])) {
+                    $ranks[$name] = $rank;
                     $this->readers[$name] = $reader;
                 }
             }

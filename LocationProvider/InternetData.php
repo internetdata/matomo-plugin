@@ -2,10 +2,12 @@
 
 namespace Piwik\Plugins\InternetData\LocationProvider;
 
+use Piwik\Common;
 use Piwik\Piwik;
 use Piwik\Plugins\InternetData\Failure;
 use Piwik\Plugins\InternetData\Lookup;
 use Piwik\Plugins\UserCountry\LocationProvider;
+use Piwik\SettingsServer;
 
 /** Where visitors are, for Matomo's own location reports: Administration > System > Geolocation. */
 class InternetData extends LocationProvider
@@ -31,7 +33,15 @@ class InternetData extends LocationProvider
 
     public function getLocation($info)
     {
-        $record = Lookup::getInstance()->find($this->getIpFromInfo($info));
+        try {
+            $record = Lookup::getInstance()->ask($info['ip']);
+        } catch (Failure $e) {
+            if (Common::isPhpCliMode() && !SettingsServer::isTrackerApiRequest()) {
+                // `usercountry:attribute`, which would write Matomo's own guess over the country a visit has.
+                throw new \Exception(Piwik::translate('InternetData_LookupFailed', $e->getMessage()));
+            }
+            return false;
+        }
         if ($record === null || $record->get('country') === '') {
             return false;
         }

@@ -43,11 +43,11 @@ async function visit(ip, headers = {}, idsite = site) {
 }
 // The first request after a change of settings empties Matomo's cache.
 await visit('10.0.0.2', {}, '1');
-const calls = async () => (await fetch('http://stand-in:9001/calls')).json();
+const calls = async () => (await fetch(`http://stand-in:9001/${new URL(base).hostname}/calls`)).json();
 const before = (await calls()).length;
 
 await visit('185.65.134.1', { via: '1.1 proxy.corp.example' });
-await visit('185.65.134.1');
+await visit('::ffff:185.65.134.1');
 await visit('171.25.193.25');
 await visit('8.8.8.8');
 await visit('45.33.32.2');
@@ -99,5 +99,21 @@ if (mode === 'databases') {
     assert.ok(asked.every((call) => call.agent === 'internetdata-matomo/1.0.0' && call.more.length === 0), JSON.stringify(asked[0]));
     assert.ok(asked.every((call) => !/corp/.test(call.via ?? '')), 'a visitor\'s Via went along');
     assert.ok(asked.every((call) => call.ip !== '10.0.0.1'));
+}
+
+if (mode === 'api') {
+    // Asked to wait, no other address is looked up until then. Then three that fail in a row do the same.
+    const since = async (count) => (await calls()).slice(count).map((call) => call.ip);
+    let count = (await calls()).length;
+    await visit('45.33.34.1');
+    await visit('45.33.34.2');
+    assert.deepEqual(await since(count), ['45.33.34.1']);
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    count = (await calls()).length;
+    for (const last of [1, 2, 3, 4]) {
+        await visit(`45.33.33.${last}`);
+    }
+    // The wait asked for above was a failure too.
+    assert.deepEqual(await since(count), ['45.33.33.1', '45.33.33.2']);
 }
 console.log(`ok ${mode}: ${visits.length} visits`);

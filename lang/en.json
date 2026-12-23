@@ -8,7 +8,7 @@
         "ConnectionTypes": "connection types",
         "Direct": "Direct",
         "Folder": "Folder of databases",
-        "FolderHelp": "A folder on this server with InternetData's MMDB files in it, which only this server reads. Any free key downloads some, and the rest take a %1$sdatabase license%2$s.",
+        "FolderHelp": "A folder on this server with InternetData's MMDB files in it. Pick one outside Matomo's own, so that your web server can't hand the files out. Any free key downloads some, and the rest take a %1$sdatabase license%2$s.",
         "Hosting": "Server or cloud",
         "LookupFailed": "The lookup failed: %s",
         "NoCountry": "None of the databases in the folder answers a country. It has: %s. Add IP Country or IP Geolocation.",

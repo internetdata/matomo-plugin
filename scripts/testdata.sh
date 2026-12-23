@@ -49,3 +49,13 @@ network,exit,entry
 45.33.32.2/32,true,false
 45.33.32.3/32,false,true
 CSV
+# A sample left beside the whole database, which counts for nothing, and a database damaged in its tree.
+build vpn_ip_v1.sample <<'CSV'
+network,provider,confidence
+203.0.113.1/32,mullvad,high
+CSV
+build mobproxy_ip_30d_v1 <<'CSV'
+network,confidence
+203.0.113.1/32,high
+CSV
+head -c 600 /dev/zero | tr '\0' '\377' | dd of=mobproxy_ip_30d_v1.mmdb conv=notrunc status=none

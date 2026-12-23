@@ -11,4 +11,14 @@ class InternetData extends Plugin
     {
         return true;
     }
+
+    public function install()
+    {
+        Answers::install();
+    }
+
+    public function uninstall()
+    {
+        Answers::uninstall();
+    }
 }

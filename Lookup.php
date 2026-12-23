@@ -2,18 +2,21 @@
 
 namespace Piwik\Plugins\InternetData;
 
-use Piwik\Cache;
+use Matomo\Network\IP;
+use Matomo\Network\IPv6;
 use Piwik\Common;
 use Piwik\SettingsPiwik;
 
 /** Looks an address up where the settings say, once for all who ask: the location provider, and the visit's column. */
 class Lookup
 {
-    /** How long an answer of the API is kept, how long a failure, and the rest lookups take after three of those. */
+    /** How long an answer of the API is kept, in seconds, and how long a failure. */
     const KEEP = 86400;
-    const KEEP_FAILURE = 60;
+    const KEEP_FAILURE = 30;
+    /** After so many failures in a row, lookups rest for as long as a failure is kept. */
     const REST_AFTER = 3;
-    const REST = 30;
+    /** The longest rest the API can ask for. */
+    const REST_MOST = 3600;
 
     /** @var self|null */
     private static $instance;
@@ -24,8 +27,11 @@ class Lookup
     /** @var Client|null */
     private $client;
 
-    /** @var array each address's answer in this request, null being none */
-    private $found = [];
+    /** @var string the address asked about last, which a visit's location and its connection type both ask for */
+    private $asked = '';
+
+    /** @var Record|Failure|null what came of it */
+    private $found;
 
     public function __construct(SystemSettings $settings)
     {
@@ -51,50 +57,54 @@ class Lookup
         return $this->client !== null || ($this->databases !== null && $this->databases->names() !== []);
     }
 
-    /** What is known of a visitor's address, or null: a private one, or one whose lookup failed. */
-    public function find(string $ip): ?Record
+    /** @return string[] the databases answers come from, by ID, or empty for the API */
+    public function databases(): array
     {
-        if (!array_key_exists($ip, $this->found)) {
-            try {
-                $this->found[$ip] = $this->ask($ip);
-            } catch (Failure $e) {
-                Common::printDebug("InternetData: a lookup failed ({$e->kind}): " . $e->getMessage());
-                $this->found[$ip] = null;
-            }
-        }
-        return $this->found[$ip];
+        return $this->databases === null ? [] : $this->databases->names();
     }
 
     /**
-     * The same, saying what went wrong.
+     * What is known of an address, or null for one no one has: a private one, say.
      *
      * @throws Failure
      */
     public function ask(string $ip): ?Record
     {
+        $address = IP::fromStringIP($ip);
+        // A server that listens on IPv6 alone has its IPv4 visitors as ::ffff:192.0.2.1.
+        $ip = $address instanceof IPv6 && $address->isMappedIPv4() ? $address->toIPv4String() : $address->toString();
+        if ($ip !== $this->asked) {
+            $this->found = $this->find($ip);
+            $this->asked = $ip;
+        }
+        if ($this->found instanceof Failure) {
+            throw $this->found;
+        }
+        return $this->found;
+    }
+
+    /** @return Record|Failure|null */
+    private function find(string $ip)
+    {
         if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
             return null;
         }
         if ($this->databases !== null) {
-            try {
-                return $this->databases->find($ip);
-            } catch (\Exception $e) {
-                throw new Failure('unreachable', $e->getMessage());
-            }
+            return $this->databases->find($ip);
         }
         if ($this->client === null) {
-            throw new Failure('key', 'no API key is set');
+            return new Failure('no API key is set');
         }
-        $cache = Cache::getLazyCache();
-        // Never the address itself, which a cache on disk would keep past what your privacy settings allow.
-        $key = 'InternetData.' . hash_hmac('sha256', $ip, SettingsPiwik::getSalt() . $this->client->fingerprint());
-        $kept = $cache->fetch($key) ?: $cache->fetch('InternetData.rest');
-        if (!is_array($kept)) {
+        // Never the address itself, which would be kept past what your privacy settings allow.
+        $address = hash_hmac('sha256', $ip, SettingsPiwik::getSalt() . $this->client->fingerprint());
+        $kept = Answers::of($address) ?? $this->rest();
+        if ($kept === null) {
             $kept = $this->askApi($ip);
-            $cache->save($key, $kept, isset($kept['failure']) ? self::KEEP_FAILURE : self::KEEP);
+            Answers::add($address, $kept, isset($kept['failure']) ? self::KEEP_FAILURE : self::KEEP);
         }
         if (isset($kept['failure'])) {
-            throw new Failure($kept['failure'][0], $kept['failure'][1]);
+            Common::printDebug('InternetData: a lookup failed: ' . $kept['failure']);
+            return new Failure($kept['failure']);
         }
         $record = new Record();
         $record->text = $kept['text'];
@@ -102,32 +112,32 @@ class Lookup
         return $record;
     }
 
-    /** An answer or a failure, as the cache keeps it. */
-    private function askApi(string $ip): array
+    /** The newest failure, while no more are asked after it: the API said when, or as many as REST_AFTER failed. */
+    private function rest(): ?array
     {
-        $cache = Cache::getLazyCache();
-        try {
-            $record = $this->client->find($ip);
-            if ($cache->contains('InternetData.failures')) {
-                $cache->delete('InternetData.failures');
-            }
-            return ['text' => array_filter($record->text, 'strlen'), 'flags' => $record->flags];
-        } catch (Failure $e) {
-            $kept = ['failure' => [$e->kind, $e->getMessage()]];
-            if ($e->kind === 'unreachable') {
-                $failures = 1 + (int) $cache->fetch('InternetData.failures');
-                $cache->save('InternetData.failures', $failures, self::KEEP_FAILURE);
-                if ($failures >= self::REST_AFTER) {
-                    $cache->save('InternetData.rest', $kept, self::REST);
-                }
-            }
-            return $kept;
-        }
+        $newest = Answers::newest(self::REST_AFTER);
+        $failures = array_filter($newest, function (array $kept): bool {
+            // A key that was put right owes nothing to the one before.
+            return isset($kept['failure']) && $kept['client'] === $this->client->fingerprint();
+        });
+        $last = $failures[0] ?? null;
+        $rests = $last !== null && ($last['asked'] || count($failures) === self::REST_AFTER);
+        return $rests && $last['until'] > time() ? $last : null;
     }
 
-    /** @return string[] what the source answers, by ID of a database, or empty for the API */
-    public function databases(): array
+    /** An answer or a failure, as it is kept. */
+    private function askApi(string $ip): array
     {
-        return $this->databases === null ? [] : $this->databases->names();
+        try {
+            $record = $this->client->find($ip);
+        } catch (Failure $e) {
+            return [
+                'failure' => $e->getMessage(),
+                'client' => $this->client->fingerprint(),
+                'asked' => $e->retryAfter > 0,
+                'until' => time() + ($e->retryAfter > 0 ? min($e->retryAfter, self::REST_MOST) : self::KEEP_FAILURE),
+            ];
+        }
+        return ['text' => array_filter($record->text, 'strlen'), 'flags' => $record->flags];
     }
 }

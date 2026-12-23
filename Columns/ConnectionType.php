@@ -5,6 +5,7 @@ namespace Piwik\Plugins\InternetData\Columns;
 use Piwik\Metrics\Formatter;
 use Piwik\Network\IPUtils;
 use Piwik\Piwik;
+use Piwik\Plugins\InternetData\Failure;
 use Piwik\Plugins\InternetData\Lookup;
 use Piwik\Plugins\UserCountry\Columns\Base;
 use Piwik\Tracker\Action;
@@ -54,7 +55,11 @@ class ConnectionType extends Base
             // Your privacy settings leave only the network, and a VPN's or Tor's servers are single addresses.
             return null;
         }
-        $record = Lookup::getInstance()->find($ip);
+        try {
+            $record = Lookup::getInstance()->ask($ip);
+        } catch (Failure $e) {
+            return null;
+        }
         return $record === null ? null : $record->connection();
     }
 }
