@@ -41,8 +41,10 @@ run() {
     console plugin:activate InternetData | grep -v '^$' || return 1
     # What Matomo asks for next, in its pages too: the visits table gets the plugin's column.
     console core:update --yes | grep 'ALTER TABLE' || return 1
-    # The stand-in for the API, which no setting of a user's changes, and a host that isn't in Matomo's trusted ones.
-    console config:set "InternetData.apiUrl=\"http://stand-in:9001/$host\"" 'General.enable_trusted_host_check=0' > /dev/null
+    # The stand-in for the API, which no setting of a user's changes, and a host that isn't in Matomo's trusted ones. And
+    # no scheduled tasks in a visit: one that began before a change of settings keeps the old ones in Matomo's cache.
+    console config:set "InternetData.apiUrl=\"http://stand-in:9001/$host\"" 'General.enable_trusted_host_check=0' \
+        'Tracker.scheduled_tasks_min_interval=0' > /dev/null
     docker run --rm --network "$network" -v "$here/scripts:/scripts:ro" "$node" node /scripts/visit.mjs "http://$host" api || return 1
     # Past visits keep the country they have when a lookup fails.
     console usercountry:attribute "$(date -u +%F),$(date -u -d tomorrow +%F)" > "$work/$host.attributed" &&
@@ -78,9 +80,6 @@ for i in "${!images[@]}" ; do
         continue
     fi
     failed=1
-    { echo "${images[$i]}:"; cat "$work/$host.log"; docker logs "$network-$host" 2>&1 | grep -v ' 200 \| 302 ' | tail -10
-        docker exec "$network-db" mariadb -uroot -proot "matomo_$host" \
-            -e "select setting_name, setting_value from plugin_setting where plugin_name = 'InternetData'"
-        docker exec "$network-$host" sh -c 'ls -lt /databases tmp/cache/tracker 2>&1; date'; } >&2
+    { echo "${images[$i]}:"; cat "$work/$host.log"; docker logs "$network-$host" 2>&1 | grep -v ' 200 \| 302 ' | tail -10; } >&2
 done
 exit "$failed"
