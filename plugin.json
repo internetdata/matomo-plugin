@@ -1,0 +1,39 @@
+{
+  "name": "InternetData",
+  "description": "Locate visitors, and see which come through a VPN, a proxy or Tor, by the InternetData API or from its databases on your own server.",
+  "version": "1.0.0",
+  "theme": false,
+  "require": {
+    "php": ">=7.2.5",
+    "matomo": ">=5.0.0-b1,<7.0.0-b1"
+  },
+  "authors": [
+    {
+      "name": "InternetData",
+      "email": "support@internetdata.io",
+      "homepage": "https://internetdata.io"
+    }
+  ],
+  "support": {
+    "email": "support@internetdata.io",
+    "issues": "https://github.com/internetdata/matomo-plugin/issues",
+    "docs": "https://docs.internetdata.io/integrations/matomo",
+    "source": "https://github.com/internetdata/matomo-plugin"
+  },
+  "homepage": "https://internetdata.io",
+  "license": "MIT",
+  "keywords": [
+    "geolocation",
+    "location",
+    "ip address",
+    "vpn",
+    "proxy",
+    "tor",
+    "hosting",
+    "mmdb"
+  ],
+  "exclude": [
+    "/scripts",
+    "/testdata"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+    "InternetData": {
+        "ApiKey": "API key",
+        "ApiKeyHelp": "Create a free key, with no card, in the %1$sInternetData console%2$s. A paid plan, at the volume you need, answers more.",
+        "ApiKeyWrong": "This holds a character no key has. Copy it again from the console.",
+        "ConnectionType": "Connection type",
+        "ConnectionTypeDocumentation": "How your visitors came: directly, through a VPN, a proxy, Tor or a privacy relay such as iCloud Private Relay, or from a server at a hosting or cloud provider. Each visit is counted once, under the first that holds of Tor, VPN, proxy, relay and server. A visit is Unknown when it came before InternetData was set up, or when your plan or your databases don't say.",
+        "ConnectionTypes": "connection types",
+        "Direct": "Direct",
+        "Folder": "Folder of databases",
+        "FolderHelp": "A folder on this server with InternetData's MMDB files in it, which only this server reads. Any free key downloads some, and the rest take a %1$sdatabase license%2$s.",
+        "Hosting": "Server or cloud",
+        "LookupFailed": "The lookup failed: %s",
+        "NoCountry": "None of the databases in the folder answers a country. It has: %s. Add IP Country or IP Geolocation.",
+        "PluginDescription": "Locate visitors, and see which come through a VPN, a proxy or Tor, by the InternetData API or from its databases on your own server.",
+        "ProviderDescription": "Finds each visitor's country, and with some plans and databases their region, city, network and company, with InternetData.",
+        "ProviderInstall": "Set it up in General settings, under InternetData: with an API key, free and with no card, from the %1$sconsole%2$s, or with a folder of its databases.",
+        "Proxy": "Proxy",
+        "Relay": "Privacy relay",
+        "Source": "Where answers come from",
+        "SourceApi": "The InternetData API",
+        "SourceDatabases": "InternetData's databases, on this server",
+        "SourceHelp": "The API gets each new visitor's IP address. With the databases, no address leaves this server.",
+        "Tor": "Tor",
+        "Vpn": "VPN"
+    }
+}

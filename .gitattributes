@@ -1,0 +1,6 @@
+# What a release leaves out, by Matomo's Marketplace and by GitHub alike.
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.github export-ignore
+/scripts export-ignore
+/testdata export-ignore
