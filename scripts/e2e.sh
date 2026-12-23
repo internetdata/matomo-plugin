@@ -41,10 +41,8 @@ run() {
     console plugin:activate InternetData | grep -v '^$' || return 1
     # What Matomo asks for next, in its pages too: the visits table gets the plugin's column.
     console core:update --yes | grep 'ALTER TABLE' || return 1
-    # The stand-in for the API, which no setting of a user's changes, and a host that isn't in Matomo's trusted ones. And
-    # no scheduled tasks in a visit: one that began before a change of settings keeps the old ones in Matomo's cache.
-    console config:set "InternetData.apiUrl=\"http://stand-in:9001/$host\"" 'General.enable_trusted_host_check=0' \
-        'Tracker.scheduled_tasks_min_interval=0' > /dev/null
+    # The stand-in for the API, which no setting of a user's changes, and a host that isn't in Matomo's trusted ones.
+    console config:set "InternetData.apiUrl=\"http://stand-in:9001/$host\"" 'General.enable_trusted_host_check=0' > /dev/null
     docker run --rm --network "$network" -v "$here/scripts:/scripts:ro" "$node" node /scripts/visit.mjs "http://$host" api || return 1
     # Past visits keep the country they have when a lookup fails.
     console usercountry:attribute "$(date -u +%F),$(date -u -d tomorrow +%F)" > "$work/$host.attributed" &&
@@ -58,6 +56,9 @@ run() {
     sql 'update internetdata_answer set expires = 1 order by idanswer limit 5'
     console core:run-scheduled-tasks 'Piwik\Plugins\InternetData\Tasks.purgeAnswers' > /dev/null || return 1
     [ "$(sql 'select count(*) from internetdata_answer where expires = 1')" = 0 ] || return 1
+    # The commands above clear Matomo's cache where the web server can't see it, and PHP keeps a file it has compiled for
+    # two seconds more, old settings and all.
+    sleep 3
     docker run --rm --network "$network" -v "$here/scripts:/scripts:ro" "$node" node /scripts/visit.mjs "http://$host" databases || return 1
     # Taken out, the plugin leaves no table behind.
     [ "${KEEP:-}" != 1 ] || return 0
