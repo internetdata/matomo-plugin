@@ -18,7 +18,7 @@ Answers come from the InternetData API, or from its databases on your own server
 
 ## Getting Started
 
-1. In Matomo, open **Administration** > **Marketplace**, install **InternetData** and activate it. Matomo then asks to upgrade its database, which adds one column to the visits table. On a large Matomo, run `./console core:update` for that instead.
+1. In Matomo, open **Administration** > **Marketplace**, install **InternetData** and activate it. If the Marketplace doesn't show it yet, run `git clone https://github.com/internetdata/matomo-plugin plugins/InternetData` in Matomo's folder, then activate it under **Administration** > **Plugins**. Matomo then asks to upgrade its database, which adds one column to the visits table. On a large Matomo, run `./console core:update` for that instead.
 2. Create a free API key, with no card, in the [InternetData console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=matomo-plugin).
 3. Open **Administration** > **System** > **General settings**, go to **InternetData**, add the key and save.
 4. Open **System** > **Geolocation**, choose **InternetData** and save.
